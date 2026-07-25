@@ -1,8 +1,7 @@
+import os
 import sounddevice as sd
 from scipy.io.wavfile import write
 import numpy as np
-import os
-
 
 
 # ================================
@@ -13,81 +12,53 @@ SAMPLE_RATE = 44100
 DURATION = 2
 
 
-
 # ================================
-# Paths
+# Recording Function (reusable)
 # ================================
 
-project_folder = os.path.dirname(
-    os.path.dirname(
-        os.path.abspath(__file__)
+def record_audio(wav_path):
+
+    print("--------------------------------")
+    input("Press ENTER and say 'Hello'...")
+
+    print("Recording...")
+
+    audio = sd.rec(
+        int(DURATION * SAMPLE_RATE),
+        samplerate=SAMPLE_RATE,
+        channels=1
     )
-)
 
+    sd.wait()
 
-input_folder = os.path.join(
-    project_folder,
-    "test_input"
-)
+    print("Recording finished")
 
+    audio = np.squeeze(audio)
 
-os.makedirs(
-    input_folder,
-    exist_ok=True
-)
+    write(wav_path, SAMPLE_RATE, audio)
 
-
-
-wav_path = os.path.join(
-    input_folder,
-    "input.wav"
-)
-
+    print("Saved:")
+    print(wav_path)
 
 
 # ================================
-# Recording
+# Test
 # ================================
 
-print("--------------------------------")
-print("Accent Testing")
-print("--------------------------------")
+if __name__ == "__main__":
 
-input(
-    "Press ENTER and say 'Hello'..."
-)
+    project_folder = os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__))
+    )
 
+    input_folder = os.path.join(project_folder, "test_input")
 
-print("Recording...")
+    os.makedirs(input_folder, exist_ok=True)
 
+    wav_path = os.path.join(input_folder, "input.wav")
 
-audio = sd.rec(
-    int(DURATION * SAMPLE_RATE),
-    samplerate=SAMPLE_RATE,
-    channels=1
-)
+    print("--------------------------------")
+    print("Accent Testing")
+    print("--------------------------------")
 
-
-sd.wait()
-
-
-print("Recording finished")
-
-
-
-audio = np.squeeze(audio)
-
-
-
-# Save
-
-write(
-    wav_path,
-    SAMPLE_RATE,
-    audio
-)
-
-
-
-print("Saved:")
-print(wav_path)
+    record_audio(wav_path)

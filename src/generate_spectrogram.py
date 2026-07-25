@@ -1,9 +1,7 @@
 import os
 import librosa
-import librosa.display
-import matplotlib.pyplot as plt
 import numpy as np
-
+import cv2
 
 
 # =====================================
@@ -11,105 +9,75 @@ import numpy as np
 # =====================================
 
 SAMPLE_RATE = 44100
-
 N_FFT = 2048
-
 HOP_LENGTH = 512
+TOP_DB = 20
+DB_MIN = -80
+DB_MAX = 0
 
+FIXED_DURATION = 1.0   # seconds — every clip is forced to exactly this length
+FIXED_LENGTH = int(FIXED_DURATION * SAMPLE_RATE)
 
 
 # =====================================
 # Function
 # =====================================
 
-def create_spectrogram(
-        audio_path,
-        output_path
-):
-
+def create_spectrogram(audio_path, output_path):
 
     # -------------------------------
     # Load audio
     # -------------------------------
 
-    y, sr = librosa.load(
-        audio_path,
-        sr=SAMPLE_RATE
-    )
+    y, sr = librosa.load(audio_path, sr=SAMPLE_RATE)
 
+    # -------------------------------
+    # Trim leading/trailing silence to find speech onset
+    # -------------------------------
 
+    y_trimmed, _ = librosa.effects.trim(y, top_db=TOP_DB)
+
+    # -------------------------------
+    # Force fixed length: crop if too long, pad with silence if too short.
+    # This guarantees every spectrogram has the IDENTICAL width,
+    # eliminating unpredictable per-recording stretch distortion.
+    # -------------------------------
+
+    if len(y_trimmed) >= FIXED_LENGTH:
+        y_fixed = y_trimmed[:FIXED_LENGTH]
+    else:
+        pad_amount = FIXED_LENGTH - len(y_trimmed)
+        y_fixed = np.pad(y_trimmed, (0, pad_amount))
 
     # -------------------------------
     # Short Time Fourier Transform
     # -------------------------------
 
-    D = librosa.stft(
-        y,
-        n_fft=N_FFT,
-        hop_length=HOP_LENGTH
-    )
-
-
+    D = librosa.stft(y_fixed, n_fft=N_FFT, hop_length=HOP_LENGTH)
 
     # -------------------------------
-    # Convert amplitude to dB
+    # Convert amplitude to dB, clipped to fixed range
     # -------------------------------
 
-    S_db = librosa.amplitude_to_db(
-        abs(D),
-        ref=np.max
-    )
+    S_db = librosa.amplitude_to_db(abs(D), ref=np.max)
+    S_db = np.clip(S_db, DB_MIN, DB_MAX)
 
 
+    # Direct array -> image conversion
 
-    # -------------------------------
-    # Create image
-    # -------------------------------
+    normalized = (S_db - DB_MIN) / (DB_MAX - DB_MIN)
+    img = (normalized * 255).astype(np.uint8)
 
-    plt.figure(
-        figsize=(6,4)
-    )
-
-
-    librosa.display.specshow(
-        S_db,
-        sr=sr,
-        hop_length=HOP_LENGTH,
-        x_axis=None,
-        y_axis=None
-    )
-
-
-    plt.axis("off")
-
-
-    plt.tight_layout(
-        pad=0
-    )
-
-
+    img = np.flipud(img)
 
     # -------------------------------
-    # Save image
+    # Save image directly
     # -------------------------------
 
-    plt.savefig(
-        output_path,
-        dpi=300,
-        bbox_inches="tight",
-        pad_inches=0
-    )
-
-
-    plt.close()
-
-
+    cv2.imwrite(output_path, img)
 
     print("Spectrogram created:")
     print(output_path)
-
-
-
 
 
 # =====================================
@@ -118,29 +86,11 @@ def create_spectrogram(
 
 if __name__ == "__main__":
 
-
     project_folder = os.path.dirname(
-        os.path.dirname(
-            os.path.abspath(__file__)
-        )
+        os.path.dirname(os.path.abspath(__file__))
     )
 
+    audio_file = os.path.join(project_folder, "test_input", "input.wav")
+    output_file = os.path.join(project_folder, "test_input", "input.png")
 
-    audio_file = os.path.join(
-        project_folder,
-        "test_input",
-        "input.wav"
-    )
-
-
-    output_file = os.path.join(
-        project_folder,
-        "test_input",
-        "input.png"
-    )
-
-
-    create_spectrogram(
-        audio_file,
-        output_file
-    )
+    create_spectrogram(audio_file, output_file)

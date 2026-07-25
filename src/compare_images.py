@@ -4,6 +4,16 @@ import numpy as np
 from skimage.metrics import structural_similarity as ssim
 
 
+# ======================================
+# Similarity Calculation
+# ======================================
+
+def calculate_similarity(img1, img2):
+
+    score = ssim(img1, img2)
+
+    return score * 100
+
 
 # ======================================
 # Image Difference
@@ -11,225 +21,56 @@ from skimage.metrics import structural_similarity as ssim
 
 def calculate_difference(img1, img2):
 
-    difference = cv2.absdiff(
-        img1,
-        img2
-    )
+    difference = cv2.absdiff(img1, img2)
 
     return difference
 
-cv2.imwrite(
-    "outputs/input_compare.png",
-    input_img
-)
-
-cv2.imwrite(
-    "outputs/reference_compare.png",
-    reference
-)
 
 # ======================================
-# Similarity Calculation
+# Compare input against the single reference
 # ======================================
 
-def calculate_similarity(img1, img2):
+def compare_with_reference(input_image_path, reference_path, output_folder):
 
-    score = ssim(
-        img1,
-        img2
+    os.makedirs(output_folder, exist_ok=True)
+
+    input_img = cv2.imread(input_image_path, cv2.IMREAD_GRAYSCALE)
+    reference = cv2.imread(reference_path, cv2.IMREAD_GRAYSCALE)
+
+    if input_img is None or reference is None:
+        print("Error loading input or reference image")
+        return None
+
+    reference = cv2.resize(
+        reference,
+        (input_img.shape[1], input_img.shape[0])
     )
 
-    return score * 100
+    similarity = calculate_similarity(input_img, reference)
+    difference = calculate_difference(input_img, reference)
+
+    diff_path = os.path.join(output_folder, "difference_reference.png")
+    cv2.imwrite(diff_path, difference)
+
+    reference_name = os.path.basename(reference_path)
+
+    print("\n+----------------------------+----------------+")
+    print("| {:<27}| {:<15}|".format("Reference Image", "Similarity"))
+    print("+----------------------------+----------------+")
+    print("| {:<27}| {:<15}|".format(reference_name, str(round(similarity, 2)) + " %"))
+    print("+----------------------------+----------------+\n")
+
+    return similarity
 
 
-
-# ======================================
-# Main Comparison
-# ======================================
-
-def compare_with_dataset(
-        input_image,
-        dataset_folder,
-        output_folder
-):
-
-
-    os.makedirs(
-        output_folder,
-        exist_ok=True
-    )
-
-
-    input_img = cv2.imread(
-        input_image,
-        cv2.IMREAD_GRAYSCALE
-    )
-
-
-    if input_img is None:
-        print("Input image not found")
-        return
-
-
-
-    scores = []
-
-
-
-    # ----------------------------------
-    # Search dataset images
-    # ----------------------------------
-
-    for file in os.listdir(dataset_folder):
-
-
-        if file.endswith(
-            "_processed.png"
-        ):
-
-
-            dataset_path = os.path.join(
-                dataset_folder,
-                file
-            )
-
-
-            reference = cv2.imread(
-                dataset_path,
-                cv2.IMREAD_GRAYSCALE
-            )
-
-
-            if reference is None:
-                continue
-
-
-
-            # Ensure same size
-
-            reference = cv2.resize(
-                reference,
-                (
-                    input_img.shape[1],
-                    input_img.shape[0]
-                )
-            )
-
-
-
-            # ----------------------------------
-            # Image subtraction
-            # ----------------------------------
-
-            difference = calculate_difference(
-                input_img,
-                reference
-            )
-
-
-            # ----------------------------------
-            # Similarity
-            # ----------------------------------
-
-            similarity = calculate_similarity(
-                input_img,
-                reference
-            )
-
-
-            scores.append(similarity)
-
-
-
-            print("----------------------")
-            print("Compared with:", file)
-            print(
-                "Similarity:",
-                round(similarity,2),
-                "%"
-            )
-
-
-
-            # Save difference image
-
-            diff_path = os.path.join(
-                output_folder,
-                "difference_" + file
-            )
-
-
-            cv2.imwrite(
-                diff_path,
-                difference
-            )
-
-
-
-    # ----------------------------------
-    # Final result
-    # ----------------------------------
-
-    if len(scores)>0:
-
-        average = np.mean(scores)
-
-        print("\n======================")
-        print(
-            "Sri Lankan Accent Similarity"
-        )
-        print(
-            round(average,2),
-            "%"
-        )
-        print("======================")
-
-    else:
-
-        print(
-            "No dataset images found"
-        )
-
-
-
-
-
-# ======================================
-# Test
-# ======================================
-
-if __name__=="__main__":
-
+if __name__ == "__main__":
 
     project_folder = os.path.dirname(
-        os.path.dirname(
-            os.path.abspath(__file__)
-        )
+        os.path.dirname(os.path.abspath(__file__))
     )
 
+    input_image = os.path.join(project_folder, "test_input", "input_processed.png")
+    reference_path = os.path.join(project_folder, "dataset", "SriLankan", "reference_processed.png")
+    output_folder = os.path.join(project_folder, "outputs")
 
-    input_image = os.path.join(
-        project_folder,
-        "test_input",
-        "input_processed.png"
-    )
-
-
-    dataset_folder = os.path.join(
-        project_folder,
-        "dataset",
-        "SriLankan"
-    )
-
-
-    output_folder = os.path.join(
-        project_folder,
-        "outputs"
-    )
-
-
-    compare_with_dataset(
-        input_image,
-        dataset_folder,
-        output_folder
-    )
+    compare_with_reference(input_image, reference_path, output_folder)
